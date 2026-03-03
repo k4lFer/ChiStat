@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chi-Cuadrado · Análisis de Asociación</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<div class="noise"></div>
+
+<header class="header">
+    <div class="header-inner">
+        <div class="logo">
+            <span class="logo-chi">χ²</span>
+            <div class="logo-text">
+                <span class="logo-title">ChiStat</span>
+                <span class="logo-sub">Análisis de Independencia</span>
+            </div>
+        </div>
+        <div class="header-badge">Unidad 1 · Chi-Cuadrado</div>
+    </div>
+</header>
+
+<main class="main">
+
+    <!-- STEP 1: Upload -->
+    <section class="step" id="step-upload">
+        <div class="step-label"><span class="step-num">01</span> Cargar datos</div>
+        <div class="upload-zone" id="dropzone">
+            <div class="upload-icon">
+                <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="4" y="8" width="40" height="36" rx="3" stroke="currentColor" stroke-width="2.5"/>
+                    <path d="M4 16h40" stroke="currentColor" stroke-width="2.5"/>
+                    <path d="M24 26v10M20 30l4-4 4 4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <rect x="8" y="11" width="4" height="2" rx="1" fill="currentColor"/>
+                    <rect x="14" y="11" width="4" height="2" rx="1" fill="currentColor"/>
+                </svg>
+            </div>
+            <p class="upload-title">Arrastra tu Excel aquí</p>
+            <p class="upload-hint">o haz clic para seleccionar (.xlsx / .xls) — las columnas pueden estar en cualquier orden</p>
+            <input type="file" id="fileInput" accept=".xlsx,.xls" hidden>
+            <button class="btn-upload" onclick="document.getElementById('fileInput').click()">Seleccionar archivo</button>
+        </div>
+        <div class="file-info" id="fileInfo" style="display:none">
+            <div class="file-info-icon">✓</div>
+            <div class="file-info-text">
+                <strong id="fileName">—</strong>
+                <span id="fileMeta">— filas · — columnas</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- STEP 2: Column selection -->
+    <section class="step" id="step-columns" style="display:none">
+        <div class="step-label"><span class="step-num">02</span> Seleccionar variables</div>
+        <div class="columns-grid">
+            <div class="col-select-group">
+                <label class="col-label">Variable independiente (X) — ej: Modalidad preferida</label>
+                <div class="custom-select-wrapper">
+                    <select id="col1" class="custom-select">
+                        <option value="">— Selecciona columna —</option>
+                    </select>
+                </div>
+            </div>
+            <div class="col-select-group">
+                <label class="col-label">Variable target / dependiente (Y) — ej: Satisfacción</label>
+                <div class="custom-select-wrapper">
+                    <select id="col2" class="custom-select">
+                        <option value="">— Selecciona columna —</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="auto-bin-row">
+            <label class="toggle-label">
+                <input type="checkbox" id="autoBin">
+                <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                <span>Agrupar automáticamente variables numéricas continuas en cuartiles</span>
+            </label>
+        </div>
+
+        <button class="btn-analyze" id="btnAnalyze" disabled>
+            <span>Ejecutar análisis Chi-Cuadrado</span>
+            <svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+    </section>
+
+    <!-- LOADER -->
+    <div class="loader" id="loader" style="display:none">
+        <div class="loader-spinner"></div>
+        <span>Calculando...</span>
+    </div>
+
+    <!-- RESULTS -->
+    <section id="results" style="display:none">
+
+        <div class="step-label results-label"><span class="step-num">03</span> Resultados del análisis</div>
+
+        <!-- Coerce messages -->
+        <div id="coerceMessages"></div>
+
+        <!-- Summary cards -->
+        <div class="cards-row" id="summaryCards"></div>
+
+        <!-- Decision box -->
+        <div class="decision-box" id="decisionBox"></div>
+
+        <!-- View mode toggle -->
+        <div class="view-toggle-wrap">
+            <div class="view-toggle">
+                <button class="view-btn active" id="btnStepView" onclick="showView('steps')">
+                    <svg viewBox="0 0 20 20" fill="none"><path d="M3 5h14M3 10h10M3 15h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                    Desarrollo paso a paso
+                </button>
+                <button class="view-btn" id="btnTableView" onclick="showView('tables')">
+                    <svg viewBox="0 0 20 20" fill="none"><rect x="2" y="2" width="16" height="16" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M2 7h16M2 12h16M7 2v16" stroke="currentColor" stroke-width="1.8"/></svg>
+                    Tablas y gráficas
+                </button>
+            </div>
+        </div>
+
+        <!-- PASO A PASO VIEW -->
+        <div id="view-steps">
+            <div class="steps-track" id="stepsTrack"></div>
+        </div>
+
+        <!-- TABLES VIEW -->
+        <div id="view-tables" style="display:none">
+            <div class="tabs-container">
+                <div class="tabs">
+                    <button class="tab active" data-tab="contingency">Tabla de Contingencia</button>
+                    <button class="tab" data-tab="expected">Frecuencias Esperadas</button>
+                    <button class="tab" data-tab="percentages">Perfiles de Fila (%)</button>
+                    <button class="tab" data-tab="interpretation">Interpretación</button>
+                </div>
+
+                <div class="tab-panel active" id="tab-contingency">
+                    <h3 class="panel-title">Frecuencias Observadas</h3>
+                    <div class="table-scroll" id="contingencyTable"></div>
+                </div>
+                <div class="tab-panel" id="tab-expected">
+                    <h3 class="panel-title">Frecuencias Esperadas bajo H₀</h3>
+                    <p class="panel-hint">Celdas en rojo tienen E &lt; 5 (supuesto incumplido).</p>
+                    <div class="table-scroll" id="expectedTable"></div>
+                    <div id="expectedWarning"></div>
+                </div>
+                <div class="tab-panel" id="tab-percentages">
+                    <h3 class="panel-title">Perfiles de Fila (% por categoría de X)</h3>
+                    <div class="table-scroll" id="percentagesTable"></div>
+                </div>
+                <div class="tab-panel" id="tab-interpretation">
+                    <div id="interpretationContent"></div>
+                </div>
+            </div>
+
+            <div class="charts-row">
+                <div class="chart-card">
+                    <h4 class="chart-title">Distribución — Variable X (independiente)</h4>
+                    <canvas id="chartCol1"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h4 class="chart-title">Distribución — Variable Y (target)</h4>
+                    <canvas id="chartCol2"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <button class="btn-reset" id="btnReset">← Nuevo análisis</button>
+    </section>
+
+</main>
+
+<footer class="footer">
+    <span>Chi-Cuadrado de Independencia · V de Cramer · Python Flask + scipy</span>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
